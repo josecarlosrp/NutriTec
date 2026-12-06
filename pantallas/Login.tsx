@@ -4,9 +4,10 @@ import { StyleSheet, Text, View, TextInput, TouchableOpacity } from 'react-nativ
 interface loginCom {
   irARegistro: () => void;
   iniciarSesion: (correo: string, contrasena: string) => void;
+  procesando: boolean;
 }
 
-export default function Login({ irARegistro, iniciarSesion }: loginCom) {
+export default function Login({ irARegistro, iniciarSesion, procesando }: loginCom) {
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
 
@@ -18,6 +19,8 @@ export default function Login({ irARegistro, iniciarSesion }: loginCom) {
       <TextInput
         style={styles.input}
         placeholder="Escribe tu correo"
+        autoCapitalize="none"
+        keyboardType="email-address"
         value={correo}
         onChangeText={setCorreo}
       />
@@ -31,12 +34,12 @@ export default function Login({ irARegistro, iniciarSesion }: loginCom) {
         secureTextEntry
       />
 
-      <TouchableOpacity style={styles.boton} onPress={() => iniciarSesion(correo, contrasena)}>
-        <Text style={styles.textoBoton}>Entrar</Text>
+      <TouchableOpacity disabled={procesando} style={styles.boton} onPress={() => iniciarSesion(correo, contrasena)}>
+        <Text style={styles.textoBoton}>{procesando ? 'Espera...' : 'Entrar'}</Text>
       </TouchableOpacity>
 
       {/* Redirige a la pantalla de Registro */}
-      <TouchableOpacity onPress={irARegistro}>
+      <TouchableOpacity disabled={procesando} onPress={irARegistro}>
         <Text style={styles.enlace}>¿No tienes cuenta? Regístrate</Text>
       </TouchableOpacity>
     </View>

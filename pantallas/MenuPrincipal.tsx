@@ -1,163 +1,401 @@
 import React, {useState} from "react";
-import { StyleSheet, Text, View, ScrollView, Alert, TouchableOpacity, Image, Modal } from "react-native";
+import { StyleSheet, Text, TextInput, View, ScrollView, Alert, TouchableOpacity, Image, Modal } from "react-native";
+import { categorias } from './datosProductos';
+import { imagenProducto } from '../datos/imagenProducto';
+import { consultarProductos, consultarVendedores, eliminarProducto, Producto, Usuario } from '../datos/baseDatos';
+import ProductoFormulario from './ProductoFormulario';
 
-export default function MenuPrincipal() {
-  const menuCafeteria = [
-    {id: '1', nombre: 'Burritos', precio: '16$', tiempo: '10 min'},
-    {id: '2', nombre: 'Torta', precio: '50$', tiempo: '10 min'},
-    {id: '3', nombre: 'Agua', precio: '20$', tiempo: '2 min'}
-  ];
+export default function MenuPrincipal({ usuario, abrirChat }: {
+  usuario: Usuario;
+  abrirChat: (producto: Producto) => void;
+}) {
+  const [productos, setProductos] = useState(consultarProductos);
+  const [vendedores] = useState(consultarVendedores);
+  const [misProductos, setMisProductos] = useState(false);
+  const [formulario, setFormulario] = useState(false);
+  const [productoEditar, setProductoEditar] = useState<Producto | null>(null);
+  const [busqueda, setBusqueda] = useState('');
+  const [categoria, setCategoria] = useState('Todos');
+  const [vendedor, setVendedor] = useState(0);
 
-  const productosAlumnos  = [
-    {id: '101', producto: 'Sandwiches', vendedor: 'Salvador', precio: '$20', imagen: require('../assets/productos/sandwich.jpg')},
-    {id: '102', producto: 'Hielitos', vendedor: 'Alicia', precio: '$15', imagen: require('../assets/productos/hielitos.jpg')},
-    {id: '103', producto: 'Gomitas', vendedor: 'Ana', precio: '$15', imagen: require('../assets/productos/gomitas.jpg')},
-  ];
+  const [idSeleccionado, setIdSeleccionado] = useState<number | null>(null);
 
-  const contactarVendedor = () => {
-    Alert.alert("Contacto", '*Abre el chat del contacto*');
-  };
+  // Comenzamos con todos los productos.
+  let productosVisibles = productos;
+  if (misProductos) {
+    productosVisibles = productosVisibles.filter(producto => producto.vendedor_id === usuario.id);
+  }
 
-  const [idSeleccionado, setIdSeleccionado] = useState('');
-  const productoSeleccionado = productosAlumnos.find(item => item.id === idSeleccionado);
+  // Filtramos por categoría.
+  if (categoria !== 'Todos') {
+    productosVisibles = productosVisibles.filter(
+      producto => producto.categoria === categoria
+    );
+  }
+
+  // Filtramos por vendedor.
+  if (vendedor !== 0) {
+    productosVisibles = productosVisibles.filter(
+      producto => producto.vendedor_id === vendedor
+    );
+  }
+
+  // Buscamos por nombre del producto o del vendedor.
+  const textoBuscado = busqueda.trim().toLowerCase();
+
+  if (textoBuscado !== '') {
+    productosVisibles = productosVisibles.filter(producto => {
+      const nombre = producto.nombre.toLowerCase();
+      const nombreVendedor = producto.vendedor.toLowerCase();
+
+      return nombre.includes(textoBuscado) ||
+        nombreVendedor.includes(textoBuscado);
+    });
+  }
+
+  const productoSeleccionado = productos.find(
+    producto => producto.id === idSeleccionado
+  );
+
+  function limpiarFiltros() {
+    setBusqueda('');
+    setCategoria('Todos');
+    setVendedor(0);
+    setMisProductos(false);
+  }
+
+  function elegirVendedor(id: number) {
+    setVendedor(id);
+    setMisProductos(false);
+    setCategoria('Todos');
+    setBusqueda('');
+  }
+
+  function abrirDetalle(id: number) {
+    setIdSeleccionado(id);
+  }
+
+  function cerrarDetalle() {
+    setIdSeleccionado(null);
+  }
+
+  function abrirFormulario(producto: Producto | null) {
+    cerrarDetalle();
+    setProductoEditar(producto);
+    setFormulario(true);
+  }
+
+  function actualizarCatalogo() {
+    setProductos(consultarProductos());
+    limpiarFiltros();
+    setFormulario(false);
+  }
+
+  function confirmarEliminar(producto: Producto) {
+    Alert.alert('Eliminar producto', '¿Quieres eliminar ' + producto.nombre + '?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Eliminar', style: 'destructive', onPress: () => {
+        try {
+          eliminarProducto(usuario.id, producto.id);
+          cerrarDetalle();
+          actualizarCatalogo();
+        } catch (error) {
+          Alert.alert('No se pudo eliminar', error instanceof Error ? error.message : 'Intenta de nuevo.');
+        }
+      } },
+    ]);
+  }
+
+  if (formulario) {
+    return <ProductoFormulario usuario={usuario} producto={productoEditar}
+      alGuardar={actualizarCatalogo} alCancelar={() => setFormulario(false)} />;
+  }
 
   return (
-    <ScrollView style={styles.container}>
-        <Text style={styles.encabezado}>NutriTec</Text>
+    <View style={styles.container}>
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <View style={styles.encabezado}>
+          <Text style={styles.nombreApp}>NutriiTec</Text>
+          <Text style={styles.subtitulo}>¿Qué vas a comer hoy?</Text>
+          <Text style={styles.subtitulo}>{usuario.nombre} · {usuario.rol === 'Usuario' ? 'Usuario normal' : usuario.rol}</Text>
 
-        {/* Seccion 1: La cafeteria */}
-        <Text style={styles.tituloSeccion}>Menu de la Cafeteria</Text>
-        {menuCafeteria.map((item) => (
-            <View key={item.id} style={styles.tarjeta}>
-                <Text style={styles.nombreProducto}>{item.nombre}</Text>
-                <Text style={styles.precioText}>Precio: {item.precio}</Text>
-                <Text style={styles.subtexto}>Tiempo de espera: {item.tiempo}</Text>
+          <TextInput
+            style={styles.buscador}
+            placeholder="Buscar producto o vendedor"
+            placeholderTextColor="#bcbcbc"
+            value={busqueda}
+            onChangeText={setBusqueda}
+            autoCapitalize="none"
+            accessibilityLabel="Buscar producto o vendedor"
+          />
+        </View>
+
+        <View style={styles.contenido}>
+          {usuario.rol !== 'Usuario' && (
+            <View style={styles.filaTitulo}>
+              <TouchableOpacity onPress={() => abrirFormulario(null)}><Text style={styles.enlace}>+ Añadir producto</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => { limpiarFiltros(); setMisProductos(true); }}>
+                <Text style={styles.enlace}>{misProductos ? 'Mis productos' : 'Mis productos'}</Text>
+              </TouchableOpacity>
             </View>
-        ))}
+          )}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            {categorias.map((item) => (
+              <TouchableOpacity key={item} style={[styles.filtro, categoria === item && styles.filtroActivo]} onPress={() => setCategoria(item)}>
+                <Text style={[styles.textoFiltro, categoria === item && styles.textoActivo]}>
+                  {item}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
 
-        {/* Seccion 2: Negocios Alumnos */}
-        <Text style={styles.tituloSeccion}>Ventas Alumnos</Text>
-        {productosAlumnos.map((item) => (
-          <TouchableOpacity key={item.id} style={styles.tarjetaAlumno} onPress={() => setIdSeleccionado(item.id)}>
-            <Text style={styles.nombreProducto}>{item.producto}</Text>
-            <Text style={styles.vendedorText}>Vendedor: {item.vendedor}</Text>
-            <Text style={styles.precioText}>Precio: {item.precio}</Text>
-            <Text style={styles.subtexto}>Ver detalle</Text>
-          </TouchableOpacity>
-        ))}
-        {productoSeleccionado && (
-          <Modal visible={true} transparent={true} animationType="slide" onRequestClose={() => setIdSeleccionado('')}>
-            <View style={styles.fondoDetalle}>
-              <View style={styles.panelDetalle}>
-                <Image source={productoSeleccionado.imagen} style={styles.fotoProducto} resizeMode="cover"/>
+          <Text style={styles.tituloSeccion}>Vendedores</Text>
 
-                <Text style={styles.nombreProducto}> {productoSeleccionado.producto} </Text>
-                <Text style={styles.precioText}> Precio: {productoSeleccionado.precio} </Text>
-                <Text style={styles.vendedorText}> Vendedor: {productoSeleccionado.vendedor} </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            {[{ id: 0, nombre: 'Todos' }, ...vendedores].map((item) => (
+              <TouchableOpacity key={item.id} style={[styles.filtro, vendedor === item.id && styles.filtroActivo]}
+                onPress={() => elegirVendedor(item.id)}
+              >
+                <Text style={[styles.textoFiltro, vendedor === item.id && styles.textoActivo]}>
+                  {item.nombre}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
 
-                <TouchableOpacity style={styles.botonContactar} onPress={() => contactarVendedor()}>
-                  <Text style={styles.textoBoton}>Enviar mensaje</Text>
-                </TouchableOpacity>
+          <View style={styles.filaTitulo}>
+            <Text style={styles.tituloSeccion}>Productos</Text>
+          </View>
 
-                <TouchableOpacity style={styles.botonCerrar} onPress={() => setIdSeleccionado('')}>
-                  <Text>Cerrar</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </Modal>
-        )}
+          {productosVisibles.length === 0 && (
+            <Text style={styles.sinResultados}>
+              No encontramos productos con esos filtros.
+              Puedes tocar Ver todos para empezar de nuevo.
+            </Text>
+          )}
+
+          <View style={styles.catalogo}>
+            {productosVisibles.map((producto) => (
+              <TouchableOpacity
+                key={producto.id}
+                style={styles.tarjeta}
+                onPress={() => abrirDetalle(producto.id)}
+              >
+                {producto.imagen && (
+                  <Image
+                    source={imagenProducto(producto.imagen)}
+                    style={styles.fotoTarjeta}
+                    resizeMode="cover"
+                  />
+                )}
+
+                <View style={styles.datosTarjeta}>
+                  <Text style={styles.nombreProducto}>
+                    {producto.nombre}
+                  </Text>
+
+                  <Text style={styles.textoSecundario}>
+                    {producto.vendedor}
+                  </Text>
+
+                  <Text style={styles.precio}>
+                    ${producto.precio.toFixed(2)}
+                  </Text>
+
+                  <Text style={styles.enlace}>Ver detalle</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
       </ScrollView>
-    )
+
+      {productoSeleccionado && (
+        <Modal visible={true} transparent={true} animationType="slide" onRequestClose={cerrarDetalle}>
+          <View style={styles.fondoDetalle}>
+            <View style={styles.panelDetalle}>
+              <ScrollView>
+                {productoSeleccionado.imagen && (
+                  <Image source={imagenProducto(productoSeleccionado.imagen)} style={styles.fotoDetalle} resizeMode="cover"/>
+                )}
+
+                <Text style={styles.tituloDetalle}>{productoSeleccionado.nombre}</Text>
+                <Text style={styles.textoSecundario}>Vendedor: {productoSeleccionado.vendedor}</Text>
+                <Text style={styles.descripcion}>{productoSeleccionado.descripcion}</Text>
+                <Text style={styles.precio}>${productoSeleccionado.precio.toFixed(2)}</Text>
+                <Text style={styles.descripcion}>Tiempo estimado: {productoSeleccionado.tiempo}</Text>
+
+                {(usuario.rol === 'Administrador' ||
+                  (usuario.rol === 'Vendedor' && productoSeleccionado.vendedor_id === usuario.id)) && (
+                  <View style={styles.filaTitulo}>
+                    <TouchableOpacity onPress={() => abrirFormulario(productoSeleccionado)}><Text style={styles.enlace}>Editar producto</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => confirmarEliminar(productoSeleccionado)}><Text style={styles.enlace}>Eliminar producto</Text></TouchableOpacity>
+                  </View>
+                )}
+
+                {usuario.id !== productoSeleccionado.vendedor_id && (
+                  <TouchableOpacity
+                    style={styles.botonMensaje}
+                    onPress={() => abrirChat(productoSeleccionado)}
+                  >
+                    <Text style={styles.textoActivo}>Enviar mensaje</Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+
+              <TouchableOpacity style={styles.botonCerrar} onPress={cerrarDetalle}>
+                <Text>Cerrar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      )}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 16,
-    marginTop: 35, 
+    backgroundColor: '#f5f5f5',
   },
   encabezado: {
+    backgroundColor: '#202522',
+    padding: 20,
+    paddingTop: 45,
+    paddingBottom: 28,
+  },
+  nombreApp: {
+    color: '#fff',
     fontSize: 26,
     fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 15,
-    color: '#2e7d32',
+  },
+  subtitulo: {
+    color: '#d0d7d1',
+    marginTop: 6,
+    marginBottom: 18,
+  },
+  buscador: {
+    backgroundColor: '#333b35',
+    color: '#fff',
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 16,
+  },
+  contenido: {
+    padding: 16,
+  },
+  filtro: {
+    backgroundColor: '#e8ece8',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginRight: 8,
+  },
+  filtroActivo: {
+    backgroundColor: '#2e7d32',
+  },
+  textoFiltro: {
+    color: '#313b32',
+  },
+  textoActivo: {
+    color: '#fff',
+    fontWeight: 'bold',
   },
   tituloSeccion: {
     fontSize: 18,
     fontWeight: 'bold',
-    marginVertical: 10,
-    color: '#333',
+    color: '#202522',
+    marginVertical: 16,
+  },
+  filaTitulo: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  catalogo: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
   },
   tarjeta: {
+    width: '48%',
     backgroundColor: '#fff',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 10,
-    borderLeftWidth: 4,
-    borderLeftColor: '#100F1F',
+    borderRadius: 14,
+    marginBottom: 16,
+    overflow: 'hidden',
   },
-  tarjetaAlumno: {
-    backgroundColor: '#fff',
+  fotoTarjeta: {
+    width: '100%',
+    height: 120,
+  },
+  datosTarjeta: {
     padding: 12,
-    borderRadius: 8,
-    marginBottom: 10,
-    borderLeftWidth: 4,
-    borderLeftColor: '#2e7d32',
   },
   nombreProducto: {
     fontSize: 16,
     fontWeight: 'bold',
+    color: '#202522',
+    marginBottom: 6,
   },
-  precioText: {
-    fontSize: 14,
-    color: '#2e7d32',
-    fontWeight: 'bold',
-    marginTop: 4,
-  },
-  vendedorText: {
+  textoSecundario: {
     fontSize: 13,
-    color: '#555',
+    color: '#606960',
   },
-  subtexto: {
-    fontSize: 12,
-    color: '#888',
-  },
-  botonContactar: {
-    backgroundColor: '#2e7d32',
-    padding: 8,
-    borderRadius: 5,
-    marginTop: 8,
-    alignItems: 'center',
-  },
-  textoBoton: {
-    color: '#fff',
+  precio: {
+    fontSize: 20,
     fontWeight: 'bold',
-    fontSize: 12,
+    color: '#2e7d32',
+    marginVertical: 10,
   },
-  
-  // Detalles de los productos
+  enlace: {
+    color: '#2e7d32',
+    paddingVertical: 8,
+  },
+  sinResultados: {
+    color: '#606960',
+    paddingVertical: 20,
+    lineHeight: 22,
+  },
   fondoDetalle: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   panelDetalle: {
-    backgroundColor: 'white',
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
     padding: 20,
-    paddingBottom: 32,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    paddingBottom: 30,
+    maxHeight: '85%',
   },
-  fotoProducto: {
+  fotoDetalle: {
     width: '100%',
-    height: 180,
+    height: 200,
     borderRadius: 12,
-    marginBottom: 12,
+    marginBottom: 16,
+  },
+  tituloDetalle: {
+    fontSize: 23,
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  descripcion: {
+    color: '#444',
+    marginTop: 12,
+    lineHeight: 22,
+  },
+  botonMensaje: {
+    backgroundColor: '#2e7d32',
+    padding: 15,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 18,
   },
   botonCerrar: {
     alignItems: 'center',
-    padding: 12,
-    marginTop: 4,
-  }
+    padding: 14,
+    marginTop: 8,
+  },
 });

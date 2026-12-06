@@ -1,60 +1,91 @@
-import React from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { guardarPerfil, Usuario } from '../datos/baseDatos';
 
-export default function Perfil() {
+interface Props {
+  usuario: Usuario;
+  alGuardar: (usuario: Usuario) => void;
+}
 
-  const presionarEditar = () => {
-    Alert.alert("Editar Perfil", "*Se edita el perfil*");
-  };
+export default function Perfil({ usuario, alGuardar }: Props) {
+  const [editando, setEditando] = useState(false);
+  const [nombre, setNombre] = useState(usuario.nombre);
+  const [correo, setCorreo] = useState(usuario.correo);
+  const [control, setControl] = useState(usuario.control);
+  const [carrera, setCarrera] = useState(usuario.carrera);
+
+  function guardar() {
+    try {
+      const actualizado = guardarPerfil(usuario.id, nombre, correo, control, carrera);
+      alGuardar(actualizado);
+      setNombre(actualizado.nombre);
+      setCorreo(actualizado.correo);
+      setControl(actualizado.control);
+      setCarrera(actualizado.carrera);
+      setEditando(false);
+      Alert.alert('Perfil actualizado');
+    } catch (error) {
+      Alert.alert('No se pudo guardar', error instanceof Error ? error.message : 'Intenta de nuevo.');
+    }
+  }
+
+  function cancelar() {
+    setNombre(usuario.nombre);
+    setCorreo(usuario.correo);
+    setControl(usuario.control);
+    setCarrera(usuario.carrera);
+    setEditando(false);
+  }
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.tituloSeccion}>Mi Perfil</Text>
 
       {/* Foto de perfil */}
       <View style={styles.avatarContainer}>
         <View style={styles.avatarCírculo}>
         </View>
-        <Text style={styles.rol}>Estudiante</Text>
+        <Text style={styles.rol}>{usuario.rol === 'Usuario' ? 'Usuario normal' : usuario.rol}</Text>
       </View>
 
       {/* Bloque de Información */}
       <View style={styles.infoContenedor}>
         <View style={styles.campo}>
           <Text style={styles.label}>Nombre Completo:</Text>
-          <Text style={styles.valor}>X</Text>
+          <TextInput style={styles.valor} value={nombre} onChangeText={setNombre} editable={editando} />
         </View>
 
         <View style={styles.campo}>
           <Text style={styles.label}>Número de Control:</Text>
-          <Text style={styles.valor}>X</Text>
+          <TextInput style={styles.valor} value={control} onChangeText={setControl} editable={editando} placeholder="Sin registrar" />
         </View>
 
         <View style={styles.campo}>
           <Text style={styles.label}>Carrera:</Text>
-          <Text style={styles.valor}>X</Text>
+          <TextInput style={styles.valor} value={carrera} onChangeText={setCarrera} editable={editando} placeholder="Sin registrar" />
         </View>
 
         <View style={styles.campo}>
           <Text style={styles.label}>Correo Electrónico:</Text>
-          <Text style={styles.valor}>X</Text>
+          <TextInput style={styles.valor} value={correo} onChangeText={setCorreo} editable={editando} autoCapitalize="none" keyboardType="email-address" />
         </View>
       </View>
 
-      {/* Botón para editar (Simulado por ahora) */}
-      <TouchableOpacity style={styles.botonEditar} onPress={presionarEditar}>
-        <Text style={styles.textoBoton}>Editar Información</Text>
+      <TouchableOpacity style={styles.botonEditar} onPress={editando ? guardar : () => setEditando(true)}>
+        <Text style={styles.textoBoton}>{editando ? 'Guardar cambios' : 'Editar información'}</Text>
       </TouchableOpacity>
-    </View>
+      {editando && <TouchableOpacity style={styles.cancelar} onPress={cancelar}><Text>Cancelar</Text></TouchableOpacity>}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: '#fff',
     padding: 24,
-    marginTop: 35,
+    paddingTop: 50,
+    paddingBottom: 60,
   },
   tituloSeccion: {
     fontSize: 24,
@@ -105,6 +136,9 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   valor: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#ccc',
+    paddingVertical: 8,
     fontSize: 16,
     color: '#333',
     fontWeight: '500',
@@ -120,4 +154,5 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 16,
   },
+  cancelar: { padding: 16, alignItems: 'center' },
 });

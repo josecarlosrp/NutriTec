@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, ScrollView, TextInput, TouchableOpacity } from 'react-native';
+import { Rol } from '../datos/baseDatos';
 
 interface registroCom {
   irALogin: () => void;
-  registrarUsuario: (nombre: string, correo: string, contrasena: string) => void;
+  registrarUsuario: (nombre: string, correo: string, contrasena: string, rol: Rol) => void;
+  procesando: boolean;
 }
 
-export default function Registro({ irALogin, registrarUsuario }: registroCom) {
+export default function Registro({ irALogin, registrarUsuario, procesando }: registroCom) {
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
+  const [rol, setRol] = useState<Rol>('Usuario');
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.titulo}>Registro</Text>
 
       <Text>Nombre:</Text>
@@ -42,21 +45,28 @@ export default function Registro({ irALogin, registrarUsuario }: registroCom) {
         secureTextEntry
       />
 
-      <TouchableOpacity style={styles.boton} onPress={() => registrarUsuario(nombre, correo, contrasena)}>
-        <Text style={styles.textoBoton}>Registrarme</Text>
+      <Text>Tipo de cuenta:</Text>
+      <TouchableOpacity style={styles.input} onPress={() => setRol('Usuario')}>
+        <Text>{rol === 'Usuario' ? '●' : '○'} Usuario normal</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.input} onPress={() => setRol('Vendedor')}>
+        <Text>{rol === 'Vendedor' ? '●' : '○'} Vendedor</Text>
+      </TouchableOpacity>
+      <TouchableOpacity disabled={procesando} style={styles.boton} onPress={() => registrarUsuario(nombre, correo, contrasena, rol)}>
+        <Text style={styles.textoBoton}>{procesando ? 'Guardando...' : 'Registrarme'}</Text>
       </TouchableOpacity>
 
       {/* Redirige al Login */}
-      <TouchableOpacity onPress={irALogin}>
+      <TouchableOpacity disabled={procesando} onPress={irALogin}>
         <Text style={styles.enlace}>¿Ya tienes cuenta? Inicia sesión</Text>
       </TouchableOpacity>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     padding: 24,
     backgroundColor: '#fff',

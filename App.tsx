@@ -1,56 +1,73 @@
 import { StyleSheet, Text, View, TouchableOpacity, Alert } from 'react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Login from './pantallas/Login';
 import Registro from './pantallas/Registro';
 import MenuPrincipal from './pantallas/MenuPrincipal';
 import Perfil from './pantallas/Perfil';
-import Prueba from './pantallas/Prueba';
+import Mensajes from './pantallas/Mensajes';
+import Chat from './pantallas/Chat';
 
-export interface Usuario {
-  nombre: string;
-  correo: string;
-  contrasena: string;
-}
+import * as baseDatos from './datos/baseDatos';
+import { Producto, Rol, Usuario } from './datos/baseDatos';
 
 export default function App() {
   // Pantallas
-  const [pantalla, setPantalla] = useState<'login' | 'registro' | 'menu' | 'perfil'>('login');
+  const [pantalla, setPantalla] = useState<'login' | 'registro' | 'menu' | 'perfil' | 'mensajes' | 'chat'>('login');
 
-  const [listaUsuarios, setListaUsuarios] = useState<Usuario[]>([
-    {nombre: 'Jose Carlos', correo: 'jose@prueba.com', contrasena: '1234'}
-  ]); 
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [conversacionId, setConversacionId] = useState<number | null>(null);
+  const [baseLista, setBaseLista] = useState(false);
+  const [errorInicio, setErrorInicio] = useState('');
+  const [procesando, setProcesando] = useState(false);
 
-  // Registrar un nuevo usuario 
-  function registrarUsuario(nombre: string, correo: string, contrasena: string) {
+  useEffect(() => {
+    baseDatos.iniciarBaseDatos().then(() => setBaseLista(true)).catch(() => {
+      setErrorInicio('No se pudo abrir la base de datos. Cierra y vuelve a abrir la app.');
+    });
+  }, []);
 
-    if (nombre === '' || correo === '' || contrasena === '') {
-      Alert.alert('Faltan datos', 'Completa los tres campos.');
-      return;
+  async function registrarUsuario(nombre: string, correo: string, contrasena: string, rol: Rol) {
+    if (procesando) return;
+    setProcesando(true);
+    try {
+      await baseDatos.registrarUsuario(nombre, correo, contrasena, rol);
+      setPantalla('login');
+      Alert.alert('Registro exitoso', 'Ya puedes iniciar sesión.');
+    } catch (error) {
+      Alert.alert('Registro', error instanceof Error ? error.message : 'Intenta de nuevo.');
+    } finally {
+      setProcesando(false);
     }
-
-    if (listaUsuarios.some(usuario => usuario.correo === correo)) {
-      Alert.alert('Ese correo ya está registrado.');
-      return;
-    }
-
-    const nuevoUsuario = { nombre, correo, contrasena };
-    setListaUsuarios(listaUsuarios.concat(nuevoUsuario));
-    setPantalla('login');
-    Alert.alert('Registro exitoso', 'Tu cuenta de prueba se creó correctamente.');
   }
   
   // Verificar que exista ese usuario
-  function iniciarSesion(correo: string, contrasena: string) {
-    
-    const existe = listaUsuarios.some(usuario =>
-      usuario.correo === correo && usuario.contrasena === contrasena
-    );
-
-    if (existe) {
+  async function iniciarSesion(correo: string, contrasena: string) {
+    if (procesando) return;
+    setProcesando(true);
+    try {
+      const cuenta = await baseDatos.iniciarSesion(correo, contrasena);
+      setUsuario(cuenta);
       setPantalla('menu');
-    } else {
-      Alert.alert('Correo o contraseña incorrectos.');
+    } catch (error) {
+      Alert.alert('Inicio de sesión', error instanceof Error ? error.message : 'Intenta de nuevo.');
+    } finally {
+      setProcesando(false);
     }
+  }
+
+  function abrirChat(producto: Producto) {
+    if (!usuario) return;
+    try {
+      const id = baseDatos.abrirConversacion(usuario.id, producto.vendedor_id, producto.id);
+      setConversacionId(id);
+      setPantalla('chat');
+    } catch (error) {
+      Alert.alert('No se pudo abrir el chat', error instanceof Error ? error.message : 'Intenta de nuevo.');
+    }
+  }
+
+  if (!baseLista) {
+    return <View style={styles.espera}><Text>{errorInicio || 'Preparando la base de datos...'}</Text></View>;
   }
 
   // Pantalla de 'login'
@@ -59,6 +76,7 @@ export default function App() {
       <Login
         irARegistro={() => setPantalla('registro')}
         iniciarSesion={iniciarSesion}
+        procesando={procesando}
       />
     );
   }
@@ -68,6 +86,7 @@ export default function App() {
       <Registro
         registrarUsuario={registrarUsuario}
         irALogin={() => setPantalla('login')}
+        procesando={procesando}
       />
     );
   }
@@ -77,8 +96,12 @@ export default function App() {
     <View style={styles.container}>
       {/* Muestra la pantalla */}
       <View style={styles.contenido}>
-        {pantalla === 'menu' && <MenuPrincipal />}
-        {pantalla === 'perfil' && <Perfil />}
+        {pantalla === 'menu' && usuario && <MenuPrincipal usuario={usuario} abrirChat={abrirChat} />}
+        {pantalla === 'perfil' && usuario && <Perfil usuario={usuario} alGuardar={setUsuario} />}
+        {pantalla === 'mensajes' && usuario && <Mensajes usuario={usuario}
+          alAbrirChat={id => { setConversacionId(id); setPantalla('chat'); }} />}
+        {pantalla === 'chat' && usuario && conversacionId !== null && <Chat usuario={usuario}
+          conversacionId={conversacionId} alVolver={() => setPantalla('mensajes')} />}
       </View>
       
       {/* Menu de bajo */}
@@ -86,11 +109,11 @@ export default function App() {
         <TouchableOpacity style={styles.botonNav} onPress={() => setPantalla('menu')}>
           <Text style={styles.textoNav}>Casa</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.botonNav} onPress={() => setPantalla('menu')}>
-          <Text style={styles.textoNav}>Categorias</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.botonNav} onPress={() => setPantalla('login')}>
+        <TouchableOpacity style={styles.botonNav} onPress={() => setPantalla('mensajes')}>
           <Text style={styles.textoNav}>Mensajes</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.botonNav} onPress={() => { setUsuario(null); setPantalla('login'); }}>
+          <Text style={styles.textoNav}>Cerrar sesión</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.botonNav} onPress={() => setPantalla('perfil')}>
           <Text style={styles.textoNav}>perfil</Text>
@@ -98,17 +121,11 @@ export default function App() {
       </View>
     </View>
 
-    // <View style={styles.container}>
-    //   <Text style={styles.titulo}>¡Bienvenido a NutriiTec!</Text>
-    //   <Text style={styles.subtitulo}>Has iniciado sesión.</Text>
-    //   <TouchableOpacity style={styles.boton} onPress={() => setPantalla('login')}>
-    //     <Text style={styles.textoBoton}>Cerrar sesión</Text>
-    //   </TouchableOpacity>
-    // </View>
   );
 }
 
 const styles = StyleSheet.create({
+  espera: { flex: 1, justifyContent: 'center', padding: 24 },
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
