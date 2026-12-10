@@ -107,8 +107,7 @@ export default function MenuPrincipal({ usuario, abrirChat }: {
   }
 
   if (formulario) {
-    return <ProductoFormulario usuario={usuario} producto={productoEditar}
-      alGuardar={actualizarCatalogo} alCancelar={() => setFormulario(false)} />;
+    return <ProductoFormulario usuario={usuario} producto={productoEditar} alGuardar={actualizarCatalogo} alCancelar={() => setFormulario(false)} />;
   }
 
   return (
@@ -153,9 +152,7 @@ export default function MenuPrincipal({ usuario, abrirChat }: {
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {[{ id: 0, nombre: 'Todos' }, ...vendedores].map((item) => (
-              <TouchableOpacity key={item.id} style={[styles.filtro, vendedor === item.id && styles.filtroActivo]}
-                onPress={() => elegirVendedor(item.id)}
-              >
+              <TouchableOpacity key={item.id} style={[styles.filtro, vendedor === item.id && styles.filtroActivo]} onPress={() => elegirVendedor(item.id)}>
                 <Text style={[styles.textoFiltro, vendedor === item.id && styles.textoActivo]}>
                   {item.nombre}
                 </Text>
@@ -168,40 +165,20 @@ export default function MenuPrincipal({ usuario, abrirChat }: {
           </View>
 
           {productosVisibles.length === 0 && (
-            <Text style={styles.sinResultados}>
-              No encontramos productos con esos filtros.
-              Puedes tocar Ver todos para empezar de nuevo.
-            </Text>
+            <Text style={styles.sinResultados}> No encontramos productos con esos filtros. Puedes tocar Ver todos para empezar de nuevo.</Text>
           )}
 
           <View style={styles.catalogo}>
             {productosVisibles.map((producto) => (
-              <TouchableOpacity
-                key={producto.id}
-                style={styles.tarjeta}
-                onPress={() => abrirDetalle(producto.id)}
-              >
+              <TouchableOpacity key={producto.id} style={styles.tarjeta} onPress={() => abrirDetalle(producto.id)}>
                 {producto.imagen && (
-                  <Image
-                    source={imagenProducto(producto.imagen)}
-                    style={styles.fotoTarjeta}
-                    resizeMode="cover"
-                  />
+                  <Image source={imagenProducto(producto.imagen)} style={styles.fotoTarjeta} resizeMode="cover"/>
                 )}
 
                 <View style={styles.datosTarjeta}>
-                  <Text style={styles.nombreProducto}>
-                    {producto.nombre}
-                  </Text>
-
-                  <Text style={styles.textoSecundario}>
-                    {producto.vendedor}
-                  </Text>
-
-                  <Text style={styles.precio}>
-                    ${producto.precio.toFixed(2)}
-                  </Text>
-
+                  <Text style={styles.nombreProducto}>{producto.nombre}</Text>
+                  <Text style={styles.textoSecundario}>{producto.vendedor}</Text>
+                  <Text style={styles.precio}>${producto.precio.toFixed(2)}</Text>
                   <Text style={styles.enlace}>Ver detalle</Text>
                 </View>
               </TouchableOpacity>
@@ -215,9 +192,7 @@ export default function MenuPrincipal({ usuario, abrirChat }: {
           <View style={styles.fondoDetalle}>
             <View style={styles.panelDetalle}>
               <ScrollView>
-                {productoSeleccionado.imagen && (
-                  <Image source={imagenProducto(productoSeleccionado.imagen)} style={styles.fotoDetalle} resizeMode="cover"/>
-                )}
+                {productoSeleccionado.imagen && (<Image source={imagenProducto(productoSeleccionado.imagen)} style={styles.fotoDetalle} resizeMode="cover"/>)}
 
                 <Text style={styles.tituloDetalle}>{productoSeleccionado.nombre}</Text>
                 <Text style={styles.textoSecundario}>Vendedor: {productoSeleccionado.vendedor}</Text>
@@ -225,8 +200,7 @@ export default function MenuPrincipal({ usuario, abrirChat }: {
                 <Text style={styles.precio}>${productoSeleccionado.precio.toFixed(2)}</Text>
                 <Text style={styles.descripcion}>Tiempo estimado: {productoSeleccionado.tiempo}</Text>
 
-                {(usuario.rol === 'Administrador' ||
-                  (usuario.rol === 'Vendedor' && productoSeleccionado.vendedor_id === usuario.id)) && (
+                {(usuario.rol === 'Administrador' || (usuario.rol === 'Vendedor' && productoSeleccionado.vendedor_id === usuario.id)) && (
                   <View style={styles.filaTitulo}>
                     <TouchableOpacity onPress={() => abrirFormulario(productoSeleccionado)}><Text style={styles.enlace}>Editar producto</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => confirmarEliminar(productoSeleccionado)}><Text style={styles.enlace}>Eliminar producto</Text></TouchableOpacity>

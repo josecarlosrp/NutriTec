@@ -21,7 +21,7 @@ export default function Registro({ irALogin, registrarUsuario, procesando }: reg
       <Text>Nombre:</Text>
       <TextInput
         style={styles.input}
-        placeholder="Tu nombre"
+        placeholder="Ingresa tu nombre"
         value={nombre}
         onChangeText={setNombre}
       />
@@ -29,7 +29,7 @@ export default function Registro({ irALogin, registrarUsuario, procesando }: reg
       <Text>Correo:</Text>
       <TextInput
         style={styles.input}
-        placeholder="Tu correo"
+        placeholder="Ingresa tu correo"
         autoCapitalize="none"
         keyboardType="email-address"
         value={correo}
@@ -39,7 +39,7 @@ export default function Registro({ irALogin, registrarUsuario, procesando }: reg
       <Text>Contraseña:</Text>
       <TextInput
         style={styles.input}
-        placeholder="Tu contraseña"
+        placeholder="Ingresa tu contraseña"
         value={contrasena}
         onChangeText={setContrasena}
         secureTextEntry
@@ -47,10 +47,10 @@ export default function Registro({ irALogin, registrarUsuario, procesando }: reg
 
       <Text>Tipo de cuenta:</Text>
       <TouchableOpacity style={styles.input} onPress={() => setRol('Usuario')}>
-        <Text>{rol === 'Usuario' ? '●' : '○'} Usuario normal</Text>
+        <Text>{rol === 'Usuario' ? '●  ' : '○  '} Usuario normal</Text>
       </TouchableOpacity>
       <TouchableOpacity style={styles.input} onPress={() => setRol('Vendedor')}>
-        <Text>{rol === 'Vendedor' ? '●' : '○'} Vendedor</Text>
+        <Text>{rol === 'Vendedor' ? '●  ' : '○  '} Vendedor</Text>
       </TouchableOpacity>
       <TouchableOpacity disabled={procesando} style={styles.boton} onPress={() => registrarUsuario(nombre, correo, contrasena, rol)}>
         <Text style={styles.textoBoton}>{procesando ? 'Guardando...' : 'Registrarme'}</Text>

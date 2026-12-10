@@ -16,7 +16,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.jcarlos_ruizp.NutriiTec"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -30,7 +31,13 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
-      ]
-    ]
+      ],
+      "expo-status-bar"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "343a33ff-acf7-4d58-9622-ad936b540571"
+      }
+    }
   }
 }

@@ -18,7 +18,7 @@ export default function Login({ irARegistro, iniciarSesion, procesando }: loginC
       <Text>Correo:</Text>
       <TextInput
         style={styles.input}
-        placeholder="Escribe tu correo"
+        placeholder="Ingresa tu correo"
         autoCapitalize="none"
         keyboardType="email-address"
         value={correo}
@@ -28,7 +28,7 @@ export default function Login({ irARegistro, iniciarSesion, procesando }: loginC
       <Text>Contraseña:</Text>
       <TextInput
         style={styles.input}
-        placeholder="Escribe tu contraseña"
+        placeholder="Ingresa tu contraseña"
         value={contrasena}
         onChangeText={setContrasena}
         secureTextEntry

@@ -40,8 +40,7 @@ export default function ProductoFormulario({ usuario, producto, alGuardar, alCan
   function guardar() {
     try {
       if (precio.trim() === '') throw new Error('Escribe el precio.');
-      guardarProducto(usuario.id, nombre, categoria, Number(precio.replace(',', '.')),
-        descripcion, tiempo, imagen, producto?.id);
+      guardarProducto(usuario.id, nombre, categoria, Number(precio.replace(',', '.')), descripcion, tiempo, imagen, producto?.id);
       alGuardar();
     } catch (error) {
       Alert.alert('No se pudo guardar', error instanceof Error ? error.message : 'Intenta de nuevo.');

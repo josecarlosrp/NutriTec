@@ -116,7 +116,7 @@ export default function App() {
           <Text style={styles.textoNav}>Cerrar sesión</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.botonNav} onPress={() => setPantalla('perfil')}>
-          <Text style={styles.textoNav}>perfil</Text>
+          <Text style={styles.textoNav}>Perfil</Text>
         </TouchableOpacity>
       </View>
     </View>

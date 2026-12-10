@@ -2,6 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import { getRandomValues, randomUUID } from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 import { hash, compare, setRandomFallback, truncates } from 'bcryptjs';
+// import { categorias } from '../pantallas/datosProductos';
 import { productos, vendedores, categorias } from '../pantallas/datosProductos';
 
 export type Rol = 'Administrador' | 'Vendedor' | 'Usuario';
@@ -44,7 +45,7 @@ export interface Mensaje {
 }
 
 let db: SQLite.SQLiteDatabase;
-// La biblioteca protege y compara las contraseñas por nosotros.
+// Proteccion de contraseñas.
 setRandomFallback(cantidad => Array.from(getRandomValues(new Uint8Array(cantidad))));
 
 export async function iniciarBaseDatos() {
@@ -97,14 +98,13 @@ export async function iniciarBaseDatos() {
         fecha TEXT NOT NULL DEFAULT (datetime('now','localtime'))
       );
     `);
-    db.runSync('INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES (?, ?, ?, ?)', 'Jose Carlos', 'jose@prueba.com', claveDemo, 'Administrador');
-    db.runSync('INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES (?, ?, ?, ?)', 'Usuario de prueba', 'usuario@prueba.com', claveDemo, 'Usuario');
+    db.runSync('INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES (?, ?, ?, ?)', 'Jose Carlos', 'admin@nutritec.com', claveDemo, 'Administrador');
+    db.runSync('INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES (?, ?, ?, ?)', 'Usuario de prueba', 'usuario@nutritec.com', claveDemo, 'Usuario');
 
     for (const nombre of vendedores.slice(1)) {
-      const cuenta = db.runSync('INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES (?, ?, ?, ?)', nombre, nombre.toLowerCase() + '@prueba.com', claveDemo, 'Vendedor');
+      const cuenta = db.runSync('INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES (?, ?, ?, ?)', nombre, nombre.toLowerCase() + '@nutritec.com', claveDemo, 'Vendedor');
       for (const producto of productos.filter(item => item.vendedor === nombre)) {
-        db.runSync(`INSERT INTO productos
-          (nombre, vendedor_id, categoria, precio, descripcion, tiempo, imagen) VALUES (?, ?, ?, ?, ?, ?, ?)`, producto.nombre, cuenta.lastInsertRowId,
+        db.runSync(`INSERT INTO productos (nombre, vendedor_id, categoria, precio, descripcion, tiempo, imagen) VALUES (?, ?, ?, ?, ?, ?, ?)`, producto.nombre, cuenta.lastInsertRowId,
           producto.categoria, producto.precio, producto.descripcion, producto.tiempo, producto.imagen);
       }
     }
@@ -142,18 +142,17 @@ export function obtenerUsuario(id: number) {
 export async function registrarUsuario(nombre: string, correo: string, contrasena: string, rol: Rol) {
   nombre = nombre.trim();
   correo = correo.trim().toLowerCase();
+
   if (!nombre || !correo || !contrasena.trim()) throw new Error('Completa los tres campos.');
   if (rol !== 'Usuario' && rol !== 'Vendedor') throw new Error('Elige Usuario o Vendedor.');
   if (truncates(contrasena)) throw new Error('La contraseña es demasiado larga.');
   const clave = await hash(contrasena, 10);
-  const resultado = db.runSync(`INSERT INTO usuarios (nombre, correo, contrasena, rol)
-    VALUES (?, ?, ?, ?) ON CONFLICT(correo) DO NOTHING`, nombre, correo, clave, rol);
+  const resultado = db.runSync(`INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES (?, ?, ?, ?) ON CONFLICT(correo) DO NOTHING`, nombre, correo, clave, rol);
   if (resultado.changes === 0) throw new Error('Ese correo ya está registrado.');
 }
 
 export async function iniciarSesion(correo: string, contrasena: string) {
-  const cuenta = db.getFirstSync<{ id: number; contrasena: string }>(
-    'SELECT id, contrasena FROM usuarios WHERE correo = ?', correo.trim().toLowerCase());
+  const cuenta = db.getFirstSync<{ id: number; contrasena: string }>('SELECT id, contrasena FROM usuarios WHERE correo = ?', correo.trim().toLowerCase());
   if (!cuenta || truncates(contrasena) || !(await compare(contrasena, cuenta.contrasena))) {
     throw new Error('Correo o contraseña incorrectos.');
   }
@@ -166,20 +165,21 @@ export function guardarPerfil(id: number, nombre: string, correo: string, contro
   if (!nombre || !correo) throw new Error('Completa tu nombre y correo.');
   const repetido = db.getFirstSync('SELECT id FROM usuarios WHERE correo = ? AND id != ?', correo, id);
   if (repetido) throw new Error('Ese correo ya está registrado.');
-  db.runSync('UPDATE usuarios SET nombre = ?, correo = ?, control = ?, carrera = ? WHERE id = ?',
-    nombre, correo, control.trim(), carrera.trim(), id);
+  db.runSync('UPDATE usuarios SET nombre = ?, correo = ?, control = ?, carrera = ? WHERE id = ?',nombre, correo, control.trim(), carrera.trim(), id);
   return obtenerUsuario(id);
 }
 
 export function consultarProductos() {
-  // JOIN une cada producto con el nombre actual de su vendedor.
-  return db.getAllSync<Producto>(`SELECT productos.*, usuarios.nombre AS vendedor
-    FROM productos JOIN usuarios ON productos.vendedor_id = usuarios.id ORDER BY productos.id DESC`);
+  // JOIN para Unir cada Producto con su vendedor.
+  return db.getAllSync<Producto>(
+    `SELECT productos.*, usuarios.nombre AS vendedor FROM productos JOIN usuarios ON productos.vendedor_id = usuarios.id ORDER BY productos.id DESC`
+  );
 }
 
 export function consultarVendedores() {
   return db.getAllSync<{ id: number; nombre: string }>(
-    "SELECT id, nombre FROM usuarios WHERE rol IN ('Vendedor', 'Administrador') ORDER BY nombre");
+    "SELECT id, nombre FROM usuarios WHERE rol IN ('Vendedor', 'Administrador') ORDER BY nombre"
+  );
 }
 
 function revisarPermiso(usuarioId: number, productoId?: number) {
@@ -194,8 +194,7 @@ function revisarPermiso(usuarioId: number, productoId?: number) {
   }
 }
 
-export function guardarProducto(usuarioId: number, nombre: string, categoria: string,
-  precio: number, descripcion: string, tiempo: string, imagen: string | null, id?: number) {
+export function guardarProducto(usuarioId: number, nombre: string, categoria: string, precio: number, descripcion: string, tiempo: string, imagen: string | null, id?: number) {
   revisarPermiso(usuarioId, id);
   if (!nombre.trim() || !Number.isFinite(precio) || precio < 0) {
     throw new Error('Escribe un nombre y un precio válido.');
@@ -229,19 +228,25 @@ export function eliminarProducto(usuarioId: number, productoId: number) {
   db.runSync('DELETE FROM productos WHERE id = ?', productoId);
 }
 
+// export function eliminarProducto(usuarioId: number, productoId: number) {
+//   revisarPermiso(usuarioId, productoId);
+//   // Los mensajes y conversaciones dependen del producto.
+//   db.withTransactionSync(() => {
+//     db.runSync('DELETE FROM mensajes WHERE conversacion_id IN (SELECT id FROM conversaciones WHERE producto_id = ?)', productoId);
+//     db.runSync('DELETE FROM conversaciones WHERE producto_id = ?', productoId);
+//     db.runSync('DELETE FROM productos WHERE id = ?', productoId);
+//   });
+// }
+
 export function abrirConversacion(clienteId: number, vendedorId: number, productoId: number) {
   if (clienteId === vendedorId) throw new Error('No puedes enviarte un mensaje a ti mismo.');
-  const producto = db.getFirstSync<{ vendedor_id: number }>(
-    'SELECT vendedor_id FROM productos WHERE id = ?', productoId);
+  const producto = db.getFirstSync<{ vendedor_id: number }>('SELECT vendedor_id FROM productos WHERE id = ?', productoId);
   if (!producto || producto.vendedor_id !== vendedorId) throw new Error('No se encontró el producto.');
 
-  const conversacion = db.getFirstSync<{ id: number }>(
-    'SELECT id FROM conversaciones WHERE cliente_id = ? AND producto_id = ?', clienteId, productoId);
+  const conversacion = db.getFirstSync<{ id: number }>('SELECT id FROM conversaciones WHERE cliente_id = ? AND producto_id = ?', clienteId, productoId);
   if (conversacion) return conversacion.id;
 
-  const nueva = db.runSync(
-    'INSERT INTO conversaciones (cliente_id, vendedor_id, producto_id) VALUES (?, ?, ?)',
-    clienteId, vendedorId, productoId);
+  const nueva = db.runSync('INSERT INTO conversaciones (cliente_id, vendedor_id, producto_id) VALUES (?, ?, ?)', clienteId, vendedorId, productoId);
   return nueva.lastInsertRowId;
 }
 
@@ -280,8 +285,7 @@ export function enviarMensaje(conversacionId: number, usuarioId: number, texto: 
   texto = texto.trim();
   if (texto === '') throw new Error('Escribe un mensaje.');
   const conversacion = db.getFirstSync<{ id: number }>(`
-    SELECT id FROM conversaciones
-    WHERE id = ? AND (cliente_id = ? OR vendedor_id = ?)`, conversacionId, usuarioId, usuarioId);
+    SELECT id FROM conversaciones WHERE id = ? AND (cliente_id = ? OR vendedor_id = ?)`, conversacionId, usuarioId, usuarioId);
   if (!conversacion) throw new Error('No puedes enviar mensajes en esta conversación.');
   db.runSync('INSERT INTO mensajes (conversacion_id, usuario_id, texto) VALUES (?, ?, ?)',
     conversacionId, usuarioId, texto);
